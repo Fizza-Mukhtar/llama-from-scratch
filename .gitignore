@@ -1,15 +1,32 @@
+# python
 __pycache__/
 *.py[cod]
 *.egg-info/
-.pytest_cache/
 .venv/
 venv/
 build/
 dist/
 
-# project artifacts
+# tool caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# editors / os
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# project artifacts -- model weights and datasets, never committed
 checkpoints/
+data/
 *.pt
+*.pth
 *.bin
 *.safetensors
-data/
+*.ckpt
+*.npy
+*.npz
+*.log

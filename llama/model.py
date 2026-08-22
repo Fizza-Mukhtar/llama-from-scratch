@@ -141,6 +141,23 @@ class Llama(nn.Module):
     def has_caches(self) -> bool:
         return self.layers[0].self_attn.cache_k is not None
 
+    # --- benchmarking ---------------------------------------------------------
+
+    def set_attention_impl(self, impl: str) -> None:
+        """Switch every layer between the manual attention and PyTorch's SDPA.
+
+        `"manual"` (the default) is the implementation this project is about --
+        the softmax over an explicit `(B, H, T, S)` score matrix. `"sdpa"` swaps
+        in `F.scaled_dot_product_attention`, which fuses the same math into one
+        kernel and never materialises that matrix. It exists only so
+        `scripts/benchmark.py` can quantify what the fusion buys; the numbers
+        agree to floating-point noise.
+        """
+        if impl not in ("manual", "sdpa"):
+            raise ValueError(f"impl must be 'manual' or 'sdpa', got {impl!r}")
+        for block in self.layers:
+            block.self_attn.use_sdpa = impl == "sdpa"
+
     # --- forward -------------------------------------------------------------
 
     def forward(

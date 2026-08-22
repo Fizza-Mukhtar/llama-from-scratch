@@ -280,3 +280,26 @@ def test_real_presets_have_expected_parameter_counts():
         if not cfg.tie_embeddings:
             total += emb
         assert abs(total / 1e9 - expected_b) < 0.05, f"{total / 1e9:.2f}B"
+
+
+def test_set_attention_impl_switches_all_layers_and_matches():
+    torch.manual_seed(0)
+    cfg = small_config(n_layers=3)
+    model = Llama(cfg).eval()
+    tokens = torch.randint(0, cfg.vocab_size, (2, 9))
+
+    with torch.no_grad():
+        manual = model(tokens)
+        model.set_attention_impl("sdpa")
+        assert all(b.self_attn.use_sdpa for b in model.layers)
+        fused = model(tokens)
+        model.set_attention_impl("manual")
+        assert not any(b.self_attn.use_sdpa for b in model.layers)
+
+    torch.testing.assert_close(manual, fused, rtol=1e-5, atol=1e-5)
+
+
+def test_set_attention_impl_rejects_unknown():
+    model = Llama(small_config())
+    with pytest.raises(ValueError, match="manual"):
+        model.set_attention_impl("flash")

@@ -313,3 +313,32 @@ def test_reset_and_free_cache():
     assert attn.cache_k.abs().sum() == 0
     attn.free_cache()
     assert attn.cache_k is None
+
+
+# ---------------------------------------------------------------------------
+# optional SDPA path (benchmarking only)
+# ---------------------------------------------------------------------------
+
+
+def test_sdpa_path_matches_manual():
+    """The optional fused path must agree with the hand-written attention."""
+    torch.manual_seed(0)
+    cfg = make_config(n_heads=8, n_kv_heads=2, dim=64)
+    attn = Attention(cfg).eval()
+    rope = RotaryEmbedding(cfg.head_dim, cfg.max_seq_len, cfg.rope_theta)
+    x = torch.randn(2, 9, cfg.dim)
+    cos, sin = rope(9)
+    mask = build_causal_mask(9)
+
+    with torch.no_grad():
+        attn.use_sdpa = False
+        manual = attn(x, cos, sin, mask=mask)
+        attn.use_sdpa = True
+        fused = attn(x, cos, sin, mask=mask)
+
+    torch.testing.assert_close(manual, fused, rtol=1e-5, atol=1e-5)
+
+
+def test_sdpa_defaults_to_off():
+    """The manual implementation is the real one; SDPA must be opt-in."""
+    assert Attention(make_config()).use_sdpa is False

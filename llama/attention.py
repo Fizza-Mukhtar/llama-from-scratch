@@ -158,6 +158,12 @@ class Attention(nn.Module):
         # not saturate as head_dim grows.
         self.scale = 1.0 / math.sqrt(self.head_dim)
 
+        # Benchmarking escape hatch, off by default. The manual path above is
+        # the real implementation; this swaps only the softmax(QK^T/sqrt(d))V
+        # core for PyTorch's fused kernel so `scripts/benchmark.py` can measure
+        # what the fusion is worth. See `set_attention_impl` on the model.
+        self.use_sdpa = False
+
         self.q_proj = nn.Linear(config.dim, config.q_dim, bias=False)
         self.k_proj = nn.Linear(config.dim, config.kv_dim, bias=False)
         self.v_proj = nn.Linear(config.dim, config.kv_dim, bias=False)
@@ -266,16 +272,22 @@ class Attention(nn.Module):
         k = k.transpose(1, 2)  # (B, H, S, Dh)
         v = v.transpose(1, 2)  # (B, H, S, Dh)
 
-        # --- scaled dot-product attention, written out ---------------------
-        # (B, H, T, Dh) @ (B, H, Dh, S) -> (B, H, T, S)
-        scores = torch.matmul(q, k.transpose(2, 3)) * self.scale
-        if mask is not None:
-            scores = scores + mask  # broadcast (1, 1, T, S) over B and H
-        # Softmax in float32 regardless of activation dtype: the exponential is
-        # the least forgiving op in the block, and bf16 has only 8 mantissa bits.
-        attn = F.softmax(scores, dim=-1, dtype=torch.float32).to(q.dtype)  # (B,H,T,S)
-        # (B, H, T, S) @ (B, H, S, Dh) -> (B, H, T, Dh)
-        out = torch.matmul(attn, v)
+        if self.use_sdpa:
+            # Benchmark-only path; never fused into the manual one below.
+            out = F.scaled_dot_product_attention(
+                q, k, v, attn_mask=mask, scale=self.scale
+            )  # (B, H, T, Dh)
+        else:
+            # --- scaled dot-product attention, written out ---------------------
+            # (B, H, T, Dh) @ (B, H, Dh, S) -> (B, H, T, S)
+            scores = torch.matmul(q, k.transpose(2, 3)) * self.scale
+            if mask is not None:
+                scores = scores + mask  # broadcast (1, 1, T, S) over B and H
+            # Softmax in float32 regardless of activation dtype: the exponential
+            # is the least forgiving op in the block, and bf16 has 8 mantissa bits.
+            attn = F.softmax(scores, dim=-1, dtype=torch.float32).to(q.dtype)  # (B,H,T,S)
+            # (B, H, T, S) @ (B, H, S, Dh) -> (B, H, T, Dh)
+            out = torch.matmul(attn, v)
 
         # --- merge heads and project back ----------------------------------
         # (B, H, T, Dh) -> (B, T, H, Dh) -> (B, T, H*Dh)

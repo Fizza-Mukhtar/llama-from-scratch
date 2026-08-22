@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "llama-from-scratch"
+version = "0.1.0"
+description = "A readable, from-scratch implementation of the Llama 2 / Llama 3 architecture in pure PyTorch."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "torch>=2.0",
+]
+
+[project.optional-dependencies]
+# Only needed for the test suite and the tiny-training script.
+# The model itself imports nothing but `torch`.
+dev = [
+    "pytest>=7.0",
+    "numpy>=1.24",
+]
+# Only needed for tests/test_hf_parity.py and llama/convert_hf.py.
+hf = [
+    "transformers>=4.38",
+]
+
+[tool.setuptools.packages.find]
+include = ["llama*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

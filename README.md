@@ -1,15 +1,13 @@
 # llama-from-scratch
 
-A readable, from-scratch implementation of the Llama 2 / Llama 3 architecture in
-pure PyTorch — RMSNorm, rotary embeddings, grouped-query attention with a
-preallocated KV cache, SwiGLU, and cached sampling — with no `transformers`, no
-`flash-attn`, no `xformers`, and no `scaled_dot_product_attention` in the main
-path. The attention is written out as an explicit `softmax(QKᵀ/√d)V` so every
-tensor shape is visible. Every module documents the math it implements and the
-shape of every tensor at each step; every architectural choice that has a
-plausible alternative says which one Llama actually uses and why. Correctness is
-pinned by 111 CPU tests that run in ~20 seconds, including logit-level parity
-against Hugging Face's `LlamaForCausalLM`.
+A from-scratch implementation of the Llama 2 / Llama 3 architecture in pure
+PyTorch: RMSNorm, rotary embeddings, grouped-query attention with a preallocated
+KV cache, SwiGLU, and cached sampling. No `transformers`, no `flash-attn`, no
+`xformers`, and no `scaled_dot_product_attention` in the main path — attention is
+written out as an explicit `softmax(QKᵀ/√d)V`. Each module documents the math it
+implements and the shape of every tensor at each step, and where a design choice
+has a real alternative, says which one Llama uses. 111 CPU tests run in ~20s,
+including logit-level parity against Hugging Face's `LlamaForCausalLM`.
 
 ```bash
 pip install -e ".[dev,hf]"
@@ -293,11 +291,54 @@ comfortably caught by the 1e-4 threshold.
 
 ---
 
+## Known limitations / what I'd do next
+
+Scope was deliberately kept to the model. What is missing, and what I would add
+first:
+
+**Not implemented**
+
+- **No GPU benchmarks.** Every number above is CPU float32 on one laptop. The
+  manual-vs-SDPA result in particular (within noise) is a CPU artifact — the
+  fused kernel's win is avoiding a round trip of the `(B, H, T, S)` score matrix
+  through HBM, so it should show a real gap on GPU at long context.
+- **No `rope_scaling`.** Llama 3.1+ long-context frequency rescaling is detected
+  and rejected, not implemented, so 3.1 / 3.2 / 3.3 checkpoints will not load.
+  Llama 2 and Llama 3.0 are fine.
+- **No tokenizer training.** Training uses raw UTF-8 bytes (vocab 256); the
+  `--hf` sampling path borrows the checkpoint's own tokenizer. No BPE or
+  SentencePiece implementation here.
+- **No ragged batching.** There is no padding mask, so batched generation
+  requires equal-length prompts. Left-padding plus a combined padding/causal mask
+  is the fix.
+- **Single device, fp32 training.** No FSDP/DDP, no tensor parallelism, no
+  gradient checkpointing, no `autocast`/`GradScaler` in the training loop.
+- **The 7B/8B presets are config-only.** They are validated against published
+  parameter counts and FFN widths, but never instantiated — 7B in fp32 needs
+  ~28 GB.
+- **Static KV cache.** Preallocated to `max_seq_len`, with no paged attention,
+  eviction, sliding window, or cache quantisation.
+- **Minimal sampling.** No repetition penalty, min-p, or beam search.
+- Checkpoints are a plain `torch.save` dict, not safetensors.
+
+**What I'd do next, in order**
+
+1. Re-run `scripts/benchmark.py` on a CUDA box in bf16 at 2k–8k context, and
+   report the manual-vs-SDPA gap where it actually matters.
+2. Implement `rope_scaling` (the Llama 3 low/high-frequency piecewise rescaling)
+   so 3.1+ checkpoints load, and extend the parity test to cover it.
+3. Add a padding mask and left-padding so ragged prompts can be batched.
+4. `torch.compile` the block and measure it against the eager path.
+5. Gradient checkpointing plus bf16 `autocast`, then FSDP, to make the training
+   script useful above the tiny preset.
+
+---
+
 ## Layout
 
 ```
 llama/          config, rmsnorm, rope, attention, mlp, block, model, generate, convert_hf
-tests/          6 files, 111 tests, ~20s on CPU
+tests/          6 files, 111 passing + 1 opt-in (real-checkpoint parity), ~20s on CPU
 scripts/        train_tiny.py, sample.py, benchmark.py
 notes/          architecture.md -- longer written explanation of each component
 ```

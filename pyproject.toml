@@ -8,6 +8,8 @@ version = "0.1.0"
 description = "A readable, from-scratch implementation of the Llama 2 / Llama 3 architecture in pure PyTorch."
 readme = "README.md"
 requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = [
     "torch>=2.0",
 ]

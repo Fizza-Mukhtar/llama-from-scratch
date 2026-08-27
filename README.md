@@ -346,3 +346,9 @@ notes/          architecture.md -- longer written explanation of each component
 Requires Python ≥3.10 and PyTorch ≥2.0. `transformers` is needed only for
 `convert_hf.py` and the parity tests, and is imported lazily — the model itself
 imports nothing but `torch`.
+
+---
+
+## License
+
+MIT — see [LICENSE](LICENSE).

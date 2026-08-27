@@ -3,21 +3,21 @@
 MHA vs MQA vs GQA
 -----------------
 Standard multi-head attention (MHA) gives every one of the `H` query heads its
-own key head and value head. During autoregressive generation you must keep the
-keys and values of every past token around, so the KV cache costs
+own key head and value head. Autoregressive generation has to keep the keys and
+values of every past token around, so the KV cache costs
 
     2 (K and V) * n_layers * B * T * H * Dh * bytes_per_element
 
 For Llama 2 7B in bf16 at 4096 tokens that is 2*32*1*4096*32*128*2 = **2.0 GB**
 for a *single* sequence. Generation is memory-bandwidth bound -- every decoded
 token must stream that entire cache through the ALUs -- so the cache size, not
-the FLOPs, is what caps your batch size and your tokens/sec.
+the FLOPs, is what caps batch size and tokens/sec.
 
 Multi-query attention (MQA, Shazeer 2019) goes to the other extreme: `H` query
 heads share **one** key head and one value head. The cache shrinks by a factor
 of `H` (2.0 GB -> 64 MB), decoding gets dramatically faster, but quality drops
-measurably and training becomes less stable -- you have thrown away almost all
-of the representational diversity on the key/value side.
+measurably and training becomes less stable -- almost all of the representational
+diversity on the key/value side has been thrown away.
 
 Grouped-query attention (GQA, Ainslie et al. 2023) interpolates: use `Hk` key/
 value heads with `1 < Hk < H`, and let each KV head serve a *group* of
@@ -59,8 +59,8 @@ The KV cache
 Preallocated once as `(B_max, max_seq_len, Hk, Dh)` per layer and written in
 place at `start_pos`. Preallocating (rather than `torch.cat`-ing a growing
 tensor every step) means no reallocation or copy per token, and a fixed memory
-footprint you can reason about up front. The cache is a *non-persistent* buffer
-so it never lands in a checkpoint.
+footprint that is known up front. The cache is a *non-persistent* buffer so it
+never lands in a checkpoint.
 
 Positions `[0, start_pos)` hold previously written keys/values; the current call
 writes `[start_pos, start_pos + T)` and then attends over `[0, start_pos + T)`.

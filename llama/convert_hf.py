@@ -30,7 +30,7 @@ There are two RoPE channel-pairing conventions (see `llama/rope.py`):
 
 They compute the same set of 2-D rotations, just on differently-arranged
 channels. So a weight matrix trained under one convention produces garbage under
-the other -- *unless* you permute the rows of `q_proj` and `k_proj` to move each
+the other -- *unless* the rows of `q_proj` and `k_proj` are permuted to move each
 channel to where the other convention expects it.
 
 HF's `convert_llama_weights_to_hf.py` does exactly this when converting Meta's
@@ -50,10 +50,10 @@ are merged.
 checkpoint requires no permutation at all -- a straight copy is correct.** The
 permutation would only be needed if:
 
-  * you loaded a raw Meta `.pth` checkpoint (apply `permute_meta_to_hf`), or
-  * you had implemented interleaved RoPE and wanted to load HF weights (apply
+  * loading a raw Meta `.pth` checkpoint (apply `permute_meta_to_hf`), or
+  * loading HF weights into an interleaved-RoPE implementation (apply
     `permute_hf_to_meta`), or
-  * you wanted to export these weights back out to Meta's format.
+  * exporting these weights back out to Meta's format.
 
 Both directions are provided below and exercised in `tests/test_hf_parity.py`,
 which proves the equivalence numerically rather than just asserting it. Note the
@@ -133,7 +133,7 @@ def config_from_hf(hf_config: Any, **overrides) -> LlamaConfig:
     """Build a `LlamaConfig` from a Hugging Face `LlamaConfig`.
 
     `max_seq_len` comes from `max_position_embeddings`, which for the 8B models
-    is 8192. Override it downwards if you want a smaller KV cache.
+    is 8192. Override it downwards for a smaller KV cache.
     """
     # transformers >= 5 always populates `rope_scaling`, using
     # {"rope_type": "default", ...} to mean "plain RoPE". Only a genuinely
@@ -238,9 +238,9 @@ def load_hf_weights(
 ) -> Llama:
     """Copy an HF state dict into `model` in place.
 
-    Raises on any missing or unexpected key when `strict=True`, which is what you
-    want: a silently-skipped `q_proj` is the kind of bug that produces a model
-    that runs, generates plausible-looking tokens, and is simply wrong.
+    Raises on any missing or unexpected key when `strict=True`, which is the
+    right default: a silently-skipped `q_proj` is the kind of bug that produces a
+    model that runs, generates plausible-looking tokens, and is simply wrong.
     """
     remapped = remap_hf_state_dict(hf_state_dict, model.config, from_meta_layout)
 

@@ -15,7 +15,7 @@ Why cache-off is so much slower
 -------------------------------
 Without the cache, generating token `n` re-runs the entire prefix of length `n`.
 Total work is O(N^2) in the number of generated tokens instead of O(N), so the
-gap *widens* as you generate more -- a 32-token benchmark understates it badly.
+gap *widens* with generation length -- a 32-token benchmark understates it badly.
 The script sweeps a couple of lengths to make that visible.
 
 Usage:
@@ -140,7 +140,7 @@ def main() -> None:
     parser.add_argument("--dtype", choices=sorted(DTYPES), default="float32")
     parser.add_argument("--device", type=str, default=None)
     parser.add_argument("--repeats", type=int, default=3)
-    # Overrides so you can benchmark a bigger-than-tiny model without a preset.
+    # Overrides for benchmarking a bigger-than-tiny model without a preset.
     parser.add_argument("--dim", type=int, default=None)
     parser.add_argument("--n-layers", type=int, default=None)
     parser.add_argument("--n-heads", type=int, default=None)

@@ -2,7 +2,7 @@
 
 Everything the model needs to know about its own shape lives here, so no module
 below this one ever contains a magic number. A `LlamaConfig` is a plain
-dataclass: you build one, `__post_init__` fills in the derived fields
+dataclass: on construction, `__post_init__` fills in the derived fields
 (`n_kv_heads`, `head_dim`, `hidden_dim`) and validates the combination, and from
 then on it is treated as read-only.
 

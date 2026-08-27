@@ -5,7 +5,7 @@ Why the KV cache changes the complexity
 Without a cache, generating token `n` means re-running the whole prefix of
 length `n` through every layer, because attention at step `n` needs the keys and
 values of all previous tokens. Producing `N` tokens therefore costs
-`O(N^2)` forward work -- you recompute the same keys and values over and over.
+`O(N^2)` forward work -- the same keys and values are recomputed over and over.
 
 With a cache, the keys and values of past tokens are kept, so each new token is
 a **single forward pass of length 1**: `O(N)` total. The attention matmul at

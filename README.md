@@ -340,7 +340,6 @@ first:
 llama/          config, rmsnorm, rope, attention, mlp, block, model, generate, convert_hf
 tests/          6 files, 111 passing + 1 opt-in (real-checkpoint parity), ~20s on CPU
 scripts/        train_tiny.py, sample.py, benchmark.py
-notes/          architecture.md -- longer written explanation of each component
 ```
 
 Requires Python ≥3.10 and PyTorch ≥2.0. `transformers` is needed only for

@@ -26,6 +26,21 @@ from llama.generate import generate  # noqa: E402
 from llama.model import Llama  # noqa: E402
 
 
+def make_stdout_printable() -> None:
+    """Stop `print` from crashing on characters the console cannot encode.
+
+    A byte-level model emits byte sequences that are not always valid UTF-8, and
+    HF tokenizers can decode to characters outside the console codepage. Either
+    way, a Windows console defaulting to cp1252 raises `UnicodeEncodeError` on
+    the result. Generation succeeded; only the printing would fail.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):  # not a reconfigurable stream
+            pass
+
+
 def load_checkpoint(path: Path, device: torch.device) -> Llama:
     """Rebuild a `Llama` from a training checkpoint."""
     payload = torch.load(path, map_location=device, weights_only=False)
@@ -60,6 +75,8 @@ def main() -> None:
         "--no-cache", action="store_true", help="disable the KV cache (slow; for demos)"
     )
     args = parser.parse_args()
+
+    make_stdout_printable()
 
     device = torch.device(
         args.device or ("cuda" if torch.cuda.is_available() else "cpu")

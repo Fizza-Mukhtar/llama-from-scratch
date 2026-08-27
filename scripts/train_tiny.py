@@ -57,6 +57,22 @@ TINYSHAKESPEARE_URL = (
 # ---------------------------------------------------------------------------
 
 
+def make_stdout_printable() -> None:
+    """Stop `print` from crashing on characters the console cannot encode.
+
+    A byte-level model that is not yet well trained emits byte sequences that are
+    not valid UTF-8. Decoding those with `errors="replace"` yields U+FFFD, and a
+    Windows console defaulting to cp1252 raises `UnicodeEncodeError` on it -- so
+    a short training run would traceback on the final sample print even though
+    training itself succeeded and the checkpoint was already saved.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):  # not a reconfigurable stream
+            pass
+
+
 def load_text(path: Path | None) -> str:
     """Read a local text file, or fetch and cache TinyShakespeare."""
     if path is not None:
@@ -193,6 +209,7 @@ def main() -> None:
     parser.add_argument("--device", type=str, default=None)
     args = parser.parse_args()
 
+    make_stdout_printable()
     torch.manual_seed(args.seed)
     device = torch.device(
         args.device or ("cuda" if torch.cuda.is_available() else "cpu")

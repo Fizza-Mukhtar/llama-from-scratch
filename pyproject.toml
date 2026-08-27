@@ -30,3 +30,8 @@ include = ["llama*"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+# Put the repo root on sys.path so `pytest` works in a fresh clone without
+# `pip install -e .` first. Without this, bare `pytest` fails with
+# "No module named 'llama'" -- only `python -m pytest` would work, because the
+# `-m` form adds the working directory to sys.path and plain `pytest` does not.
+pythonpath = ["."]
